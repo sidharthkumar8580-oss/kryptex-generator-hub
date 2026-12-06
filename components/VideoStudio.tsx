@@ -42,6 +42,7 @@ export default function VideoStudio() {
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadPreview, setUploadPreview] = useState('');
   const [uploadDuration, setUploadDuration] = useState(0);
+  const [uploadPreviewError, setUploadPreviewError] = useState('');
   const [aiEditPrompt, setAiEditPrompt] = useState('Make this video engaging: remove unnecessary beginning/end and keep the best continuous section.');
   const [uploadEditBusy, setUploadEditBusy] = useState(false);
   const [uploadEditStatus, setUploadEditStatus] = useState('');
@@ -141,11 +142,43 @@ export default function VideoStudio() {
 
   function chooseUpload(file?: File) {
     if (!file) return;
-    if (!file.type.startsWith('video/')) { setUploadEditError('Please ek video file select karo.'); return; }
-    if (file.size > 120 * 1024 * 1024) { setUploadEditError('Phone browser par 120 MB tak ki video upload karo.'); return; }
+    const ext = file.name.split('.').pop()?.toLowerCase() || '';
+    const knownVideo = file.type.startsWith('video/') || ['mp4','m4v','mov','webm','mkv','3gp','3g2','avi','mpeg','mpg'].includes(ext);
+    if (!knownVideo) { setUploadEditError('Video file select karo (MP4, MOV, WEBM ya 3GP).'); return; }
+    if (file.size > 120 * 1024 * 1024) { setUploadEditError('Phone browser par 120 MB tak ki video choose karo.'); return; }
     if (uploadPreview) URL.revokeObjectURL(uploadPreview);
     if (uploadEditedUrl) URL.revokeObjectURL(uploadEditedUrl);
-    setUploadFile(file); setUploadPreview(URL.createObjectURL(file)); setUploadEditedUrl(''); setUploadEditError(''); setUploadEditStatus('');
+    setUploadFile(file); setUploadPreview(URL.createObjectURL(file)); setUploadDuration(0);
+    setUploadPreviewError(''); setUploadEditedUrl(''); setUploadEditError(''); setUploadEditStatus('');
+  }
+
+  async function convertUploadForPreview() {
+    if (!uploadFile) return;
+    setUploadEditBusy(true); setUploadPreviewError(''); setUploadEditError('');
+    setUploadEditStatus('Phone-compatible MP4 ban rahi hai. File size ke hisaab se waqt lag sakta hai…');
+    try {
+      const ffmpeg = await loadEditor();
+      if (!ffmpeg) throw new Error('Video conversion engine load nahi hua. Internet check karke retry karo.');
+      const inputName = 'kryptex-preview-input.' + (uploadFile.name.split('.').pop()?.toLowerCase() || 'mp4');
+      const outputName = 'kryptex-preview.mp4';
+      await ffmpeg.writeFile(inputName, new Uint8Array(await uploadFile.arrayBuffer()));
+      let code = await ffmpeg.exec(['-i', inputName, '-map', '0:v:0', '-map', '0:a?', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '28', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-movflags', '+faststart', outputName]);
+      if (code !== 0) {
+        try { await ffmpeg.deleteFile(outputName); } catch {}
+        code = await ffmpeg.exec(['-i', inputName, '-map', '0:v:0', '-an', '-c:v', 'mpeg4', '-q:v', '6', outputName]);
+      }
+      if (code !== 0) throw new Error('Is video format ko browser-compatible MP4 mein convert nahi kiya ja saka.');
+      const bytes = await ffmpeg.readFile(outputName);
+      const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+      const convertedUrl = URL.createObjectURL(new Blob([buffer], { type: 'video/mp4' }));
+      if (uploadPreview) URL.revokeObjectURL(uploadPreview);
+      setUploadPreview(convertedUrl); setUploadDuration(0);
+      setUploadEditStatus('Compatible MP4 ready. Preview load ho raha hai…');
+      try { await ffmpeg.deleteFile(inputName); await ffmpeg.deleteFile(outputName); } catch {}
+    } catch (err) {
+      setUploadEditError(err instanceof Error ? err.message : 'Video conversion fail ho gayi.');
+      setUploadEditStatus('');
+    } finally { setUploadEditBusy(false); }
   }
 
   async function aiEditUploadedVideo() {
@@ -248,7 +281,8 @@ export default function VideoStudio() {
         <section className="studio-card upload-editor-card">
           <div className="studio-card-title"><span className="studio-step">✦</span><div><h2>Upload your own video</h2><p>Apni video choose karo, AI ko batao kya edit chahiye, aur edited clip export karo.</p></div></div>
           <label className="upload-dropzone"><input type="file" accept="video/*" onChange={(event) => chooseUpload(event.target.files?.[0])} /><span className="upload-icon">↑</span><strong>{uploadFile ? uploadFile.name : 'Tap to upload a video'}</strong><small>MP4, MOV, WebM · up to 120 MB · file stays in your browser</small></label>
-          {uploadPreview && <div className="upload-workspace"><video className="studio-video" controls playsInline src={uploadPreview} onLoadedMetadata={(event) => setUploadDuration(event.currentTarget.duration)} />
+          {uploadPreview && <div className="upload-workspace"><video key={uploadPreview} className="studio-video" controls playsInline preload="metadata" src={uploadPreview} onLoadedMetadata={(event) => { const d = event.currentTarget.duration; if (Number.isFinite(d) && d > 0) { setUploadDuration(d); setUploadPreviewError(''); setUploadEditStatus('Video preview ready · ' + Math.round(d) + ' seconds'); } }} onError={() => { setUploadDuration(0); setUploadPreviewError('Phone browser is video codec ko preview nahi kar pa raha. Original file safe hai. Compatible MP4 banane ke liye neeche tap karo.'); }} />
+            {uploadPreviewError && <div className="error-box" role="alert">{uploadPreviewError}<button className="button-secondary" type="button" disabled={uploadEditBusy} onClick={() => void convertUploadForPreview()}>Convert to compatible MP4</button></div>}
             <label className="field-label" htmlFor="ai-edit-request">DESCRIBE YOUR EDIT</label><textarea id="ai-edit-request" className="ai-edit-prompt" value={aiEditPrompt} onChange={(event) => setAiEditPrompt(event.target.value)} maxLength={500} placeholder="Example: Start thoda late karo aur ending se pehle cut kar do…" />
             <button className="button-primary" type="button" disabled={uploadEditBusy || !uploadDuration} onClick={() => void aiEditUploadedVideo()}>{uploadEditBusy ? '✦ AI editing…' : '✦ Edit my video with AI'}</button>
             {uploadEditStatus && <p className="status-note" role="status">{uploadEditStatus}</p>}{uploadEditError && <div className="error-box" role="alert">{uploadEditError}</div>}

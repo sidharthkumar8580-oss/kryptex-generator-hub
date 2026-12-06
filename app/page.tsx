@@ -3,6 +3,7 @@ import ToolGrid from '@/components/ToolGrid';
 
 const tools = [
   ['✦','AI Video','Generate cinematic clips','/video-studio'],
+  ['◎','Free AI Video Tools','Explore free video generators','/free-video-tools'],
   ['▧','Photo & Video Editor','Upload and auto-edit media','/editor'],
   ['◉','Voice Assistant','Talk naturally with AI','/ai'],
   ['⌘','Creator Tools','Scripts, hooks, titles and SEO','#tools']

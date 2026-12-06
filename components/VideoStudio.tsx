@@ -127,7 +127,7 @@ export default function VideoStudio() {
       });
       const coreJs = await toBlobURL('https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.js', 'text/javascript');
       const coreWasm = await toBlobURL('https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.wasm', 'application/wasm');
-      await ffmpeg.load({ coreURL: coreJs, wasmURL: coreWasm, classWorkerURL: '/ffmpeg/worker.js' });
+      await ffmpeg.load({ coreURL: coreJs, wasmURL: coreWasm, classWorkerURL: new URL('/ffmpeg/worker.js', window.location.origin).href });
       ffmpegRef.current = ffmpeg;
       setFfmpegReady(true);
       setEditProgress('Editor ready hai.');

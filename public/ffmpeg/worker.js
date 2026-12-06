@@ -23,7 +23,7 @@ async function load(config) {
     importScripts(coreURL);
   } catch {
     if (!coreURL || coreURL === CORE_URL) coreURL = CORE_URL.replace("/umd/", "/esm/");
-    self.createFFmpegCore = (await import(/* @vite-ignore */ coreURL)).default;
+    self.createFFmpegCore = (await import(/* webpackIgnore: true */ /* @vite-ignore */ coreURL)).default;
     if (!self.createFFmpegCore) throw ERROR_IMPORT_FAILURE;
   }
   const finalWasmURL = wasmURL || coreURL.replace(/.js$/g, ".wasm");

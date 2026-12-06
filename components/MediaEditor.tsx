@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
-type FF= {load:(o:{coreURL:string;wasmURL:string})=>Promise<void>;writeFile:(n:string,d:Uint8Array)=>Promise<void>;readFile:(n:string)=>Promise<Uint8Array>;exec:(a:string[])=>Promise<number>;on:(e:string,cb:(d:any)=>void)=>void;deleteFile:(n:string)=>Promise<void>};
+type FF= {load:(o:{coreURL:string;wasmURL:string;classWorkerURL?:string})=>Promise<void>;writeFile:(n:string,d:Uint8Array)=>Promise<void>;readFile:(n:string)=>Promise<Uint8Array>;exec:(a:string[])=>Promise<number>;on:(e:string,cb:(d:any)=>void)=>void;deleteFile:(n:string)=>Promise<void>};
 export default function MediaEditor(){
  const [file,setFile]=useState<File|null>(null),[preview,setPreview]=useState(''),[result,setResult]=useState(''),[prompt,setPrompt]=useState('Make this clip concise and engaging. Remove unnecessary beginning and ending. Keep the main moment.');
  const [busy,setBusy]=useState(false),[status,setStatus]=useState(''),[error,setError]=useState(''),[duration,setDuration]=useState(0),[mode,setMode]=useState<'video'|'image'|''>('');
@@ -29,7 +29,7 @@ export default function MediaEditor(){
   engine.on('progress',(e:any)=>setStatus('Video process ho rahi hai… '+Math.round((Number(e?.progress)||0)*100)+'%'));
   const coreURL=await util.toBlobURL('https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.js','text/javascript');
   const wasmURL=await util.toBlobURL('https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.wasm','application/wasm');
-  await engine.load({coreURL,wasmURL});
+  await engine.load({coreURL,wasmURL,classWorkerURL:window.location.origin+'/ffmpeg/worker.js'});
   ff.current=engine;
   return engine;
  }

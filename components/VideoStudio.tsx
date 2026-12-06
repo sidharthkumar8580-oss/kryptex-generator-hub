@@ -8,7 +8,7 @@ type HistoryItem = { id: string; prompt: string; url: string; createdAt: number;
 const HISTORY_KEY = 'kryptex-video-history-v1';
 const HISTORY_TTL = 3 * 24 * 60 * 60 * 1000;
 type FFmpegLike = {
-  load: (options: { coreURL: string; wasmURL: string }) => Promise<void>;
+  load: (options: { coreURL: string; wasmURL: string; classWorkerURL?: string }) => Promise<void>;
   writeFile: (name: string, data: Uint8Array) => Promise<void>;
   readFile: (name: string) => Promise<Uint8Array>;
   exec: (args: string[]) => Promise<number>;
@@ -131,7 +131,7 @@ export default function VideoStudio() {
       // jsDelivr has more consistent CORS responses for the core assets than the previous unpkg URLs.
       const coreJs = await util.toBlobURL('https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.js', 'text/javascript');
       const coreWasm = await util.toBlobURL('https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.wasm', 'application/wasm');
-      await ffmpeg.load({ coreURL: coreJs, wasmURL: coreWasm });
+      await ffmpeg.load({ coreURL: coreJs, wasmURL: coreWasm, classWorkerURL: window.location.origin + '/ffmpeg/worker.js' });
       ffmpegRef.current = ffmpeg;
       setFfmpegReady(true);
       setEditProgress('Editor ready hai.');

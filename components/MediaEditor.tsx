@@ -1,6 +1,8 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
+import { FFmpeg } from '@ffmpeg/ffmpeg';
+import { toBlobURL } from '@ffmpeg/util';
 type FF= {load:(o:{coreURL:string;wasmURL:string;classWorkerURL?:string})=>Promise<void>;writeFile:(n:string,d:Uint8Array)=>Promise<void>;readFile:(n:string)=>Promise<Uint8Array>;exec:(a:string[])=>Promise<number>;on:(e:string,cb:(d:any)=>void)=>void;deleteFile:(n:string)=>Promise<void>};
 export default function MediaEditor(){
  const [file,setFile]=useState<File|null>(null),[preview,setPreview]=useState(''),[result,setResult]=useState(''),[prompt,setPrompt]=useState('Make this clip concise and engaging. Remove unnecessary beginning and ending. Keep the main moment.');
@@ -20,16 +22,11 @@ export default function MediaEditor(){
  async function loadFF():Promise<FF>{
   if(ff.current)return ff.current;
   setStatus('Video editor engine download ho raha hai…');
-  const imp=new Function('u','return import(u)') as (u:string)=>Promise<any>;
-  const [mod,util]=await Promise.all([
-   imp('https://esm.sh/@ffmpeg/ffmpeg@0.12.15?bundle&target=es2022'),
-   imp('https://esm.sh/@ffmpeg/util@0.12.2?bundle&target=es2022')
-  ]);
-  const engine:FF=new mod.FFmpeg();
+  const engine:FF=new FFmpeg() as unknown as FF;
   engine.on('progress',(e:any)=>setStatus('Video process ho rahi hai… '+Math.round((Number(e?.progress)||0)*100)+'%'));
-  const coreURL=await util.toBlobURL('https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.js','text/javascript');
-  const wasmURL=await util.toBlobURL('https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.wasm','application/wasm');
-  await engine.load({coreURL,wasmURL,classWorkerURL:window.location.origin+'/ffmpeg/worker.js'});
+  const coreURL=await toBlobURL('https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.js','text/javascript');
+  const wasmURL=await toBlobURL('https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.wasm','application/wasm');
+  await engine.load({coreURL,wasmURL,classWorkerURL:'/ffmpeg/worker.js'});
   ff.current=engine;
   return engine;
  }

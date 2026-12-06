@@ -26,7 +26,7 @@ export default function MediaEditor(){
   engine.on('progress',(e:any)=>setStatus('Video process ho rahi hai… '+Math.round((Number(e?.progress)||0)*100)+'%'));
   const coreURL=await toBlobURL('https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.js','text/javascript');
   const wasmURL=await toBlobURL('https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.wasm','application/wasm');
-  await engine.load({coreURL,wasmURL,classWorkerURL:'/ffmpeg/worker.js'});
+  await engine.load({coreURL,wasmURL,classWorkerURL:new URL('/ffmpeg/worker.js',window.location.origin).href});
   ff.current=engine;
   return engine;
  }

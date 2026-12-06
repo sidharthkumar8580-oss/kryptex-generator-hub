@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { FFmpeg } from '@ffmpeg/ffmpeg';
+import { toBlobURL } from '@ffmpeg/util';
 
 type VideoStatus = { status: string; progress: number; url: string | null; error: string | null };
 type HistoryItem = { id: string; prompt: string; url: string; createdAt: number; expiresAt: number; seconds: number; aspectRatio: string };
@@ -117,21 +119,14 @@ export default function VideoStudio() {
     if (ffmpegRef.current) { setFfmpegReady(true); return ffmpegRef.current; }
     setEditBusy(true); setEditorError(''); setEditProgress('Video editor engine download ho raha hai…');
     try {
-      const dynamicImport = new Function('url', 'return import(url)') as (url: string) => Promise<any>;
-      // Bundle the browser module so its internal dependencies resolve reliably on mobile browsers.
-      const [mod, util] = await Promise.all([
-        dynamicImport('https://esm.sh/@ffmpeg/ffmpeg@0.12.15?bundle&target=es2022'),
-        dynamicImport('https://esm.sh/@ffmpeg/util@0.12.2?bundle&target=es2022')
-      ]);
-      const ffmpeg: FFmpegLike = new mod.FFmpeg();
+      const ffmpeg: FFmpegLike = new FFmpeg() as unknown as FFmpegLike;
       ffmpeg.on('progress', (event: any) => {
         const percent = Math.round((Number(event?.progress) || 0) * 100);
         setEditProgress('Editing… ' + percent + '%');
       });
-      // jsDelivr has more consistent CORS responses for the core assets than the previous unpkg URLs.
-      const coreJs = await util.toBlobURL('https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.js', 'text/javascript');
-      const coreWasm = await util.toBlobURL('https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.wasm', 'application/wasm');
-      await ffmpeg.load({ coreURL: coreJs, wasmURL: coreWasm, classWorkerURL: window.location.origin + '/ffmpeg/worker.js' });
+      const coreJs = await toBlobURL('https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.js', 'text/javascript');
+      const coreWasm = await toBlobURL('https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.wasm', 'application/wasm');
+      await ffmpeg.load({ coreURL: coreJs, wasmURL: coreWasm, classWorkerURL: '/ffmpeg/worker.js' });
       ffmpegRef.current = ffmpeg;
       setFfmpegReady(true);
       setEditProgress('Editor ready hai.');
